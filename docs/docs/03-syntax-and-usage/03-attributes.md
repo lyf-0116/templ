@@ -125,6 +125,33 @@ templ component() {
 <hr style="padding: 10px" class="itIsTrue" />
 ```
 
+To switch between sets of attributes, add `else if` and `else` branches. Each
+branch can contain multiple attributes, including boolean attributes, event
+handlers, and expression attributes, so a single element can adapt without
+duplicating the whole tag.
+
+```templ
+templ permissionButton(level int) {
+  <button
+    type="button"
+    if level == 1 {
+      data-role="admin"
+      onClick={ handleEdit() }
+    } else if level == 2 {
+      data-role="editor"
+      onClick={ handleView() }
+    } else {
+      data-role="guest"
+      disabled
+    }
+  >Go</button>
+}
+```
+
+The generated Go code is an ordinary `if` / `else if` / `else` chain, so the
+HTML produced by each branch is identical to writing the winning attributes
+directly on the element.
+
 ## Attribute key expressions
 
 Use a string expression to dynamically set the key of an attribute.

@@ -1,0 +1,33 @@
+package testconditionalattributeelseif
+
+script handleEdit() {
+	alert("edit");
+}
+
+script handleView() {
+	alert("view");
+}
+
+templ permissionButton(level int, label string) {
+	<button
+		type="button"
+		class="btn"
+		if level == 1 {
+			data-role="admin"
+			onClick={ handleEdit() }
+		} else if level == 2 {
+			data-role="editor"
+			onClick={ handleView() }
+		} else {
+			data-role="none"
+			disabled
+		}
+	>{ label }</button>
+}
+
+templ trickyAttributes() {
+	<a
+		title={ `say "hi" <a> & b` }
+		href="?a=1&b=2"
+	>link</a>
+}

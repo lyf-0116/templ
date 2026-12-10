@@ -49,6 +49,10 @@ func (conditionalAttributeParser) Parse(pi *parse.Input) (r *ConditionalAttribut
 		return
 	}
 
+	// Read any `else if` branches first, followed by an optional `else`.
+	if r.ElseIfs, ok, err = attributeElseIfExpressions.Parse(pi); err != nil {
+		return
+	}
 	// Read the optional 'Else' Nodes.
 	if r.Else, ok, err = attributeElseExpression.Parse(pi); err != nil {
 		return
@@ -72,6 +76,66 @@ func (conditionalAttributeParser) Parse(pi *parse.Input) (r *ConditionalAttribut
 }
 
 func (p conditionalAttributeParser) Match(in *parse.Input) (ok bool, err error) {
+	return parse.Match(p, in)
+}
+
+var (
+	attributeElseIfExpression  parse.Parser[ConditionalAttributeElseIf] = attributeElseIfExpressionParser{}
+	attributeElseIfExpressions                                          = parse.ZeroOrMore(attributeElseIfExpression)
+)
+
+type attributeElseIfExpressionParser struct{}
+
+func (attributeElseIfExpressionParser) Parse(in *parse.Input) (r ConditionalAttributeElseIf, ok bool, err error) {
+	start := in.Index()
+
+	// Strip any initial whitespace.
+	if _, _, err = parse.OptionalWhitespace.Parse(in); err != nil {
+		return
+	}
+
+	// } else if
+	var prefix = parse.All(
+		parse.Rune('}'),
+		parse.OptionalWhitespace,
+		parse.String("else if"),
+	)
+	if _, ok, err = prefix.Parse(in); err != nil || !ok {
+		in.Seek(start)
+		return
+	}
+
+	// Rewind to the start of the `if` keyword so that the Go expression parser
+	// sees a valid `if ...` statement.
+	in.Seek(in.Index() - 2)
+	if r.Expression, err = parseGo("attribute else if", in, goexpression.If); err != nil {
+		return r, false, err
+	}
+
+	// Eat " {".
+	if _, ok, err = openBraceWithOptionalPadding.Parse(in); err != nil || !ok {
+		err = parse.Error("attribute else if: unterminated (missing closing '{\n')", in.PositionAt(start))
+		return
+	}
+	if _, _, err = parse.OptionalWhitespace.Parse(in); err != nil {
+		return
+	}
+
+	// Read the branch attributes.
+	if r.Then, ok, err = (attributesParser{}).Parse(in); err != nil || !ok {
+		err = parse.Error("attribute else if: expected attributes in block, but none were found", in.Position())
+		return
+	}
+	if len(r.Then) == 0 {
+		err = parse.Error("attribute else if: invalid content or no attributes were found in the block", in.Position())
+		return
+	}
+
+	r.Range = NewRange(in.PositionAt(start), in.Position())
+	return r, true, nil
+}
+
+func (p attributeElseIfExpressionParser) Match(in *parse.Input) (ok bool, err error) {
 	return parse.Match(p, in)
 }
 

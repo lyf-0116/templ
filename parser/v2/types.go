@@ -1086,7 +1086,16 @@ func (sa *SpreadAttributes) Copy() Attribute {
 type ConditionalAttribute struct {
 	Expression Expression
 	Then       []Attribute
+	ElseIfs    []ConditionalAttributeElseIf
 	Else       []Attribute
+	Range      Range
+}
+
+// ConditionalAttributeElseIf is an `else if` branch within a
+// ConditionalAttribute.
+type ConditionalAttributeElseIf struct {
+	Expression Expression
+	Then       []Attribute
 	Range      Range
 }
 
@@ -1121,6 +1130,30 @@ func (ca *ConditionalAttribute) Write(w io.Writer, indent int) error {
 	if err := writeIndent(w, indent, "}"); err != nil {
 		return err
 	}
+	for _, elseIf := range ca.ElseIfs {
+		if _, err := w.Write([]byte(" else if ")); err != nil {
+			return err
+		}
+		if _, err := w.Write([]byte(elseIf.Expression.Value)); err != nil {
+			return err
+		}
+		if _, err := w.Write([]byte(" {\n")); err != nil {
+			return err
+		}
+		indent++
+		for _, attr := range elseIf.Then {
+			if err := attr.Write(w, indent); err != nil {
+				return err
+			}
+			if _, err := w.Write([]byte("\n")); err != nil {
+				return err
+			}
+		}
+		indent--
+		if err := writeIndent(w, indent, "}"); err != nil {
+			return err
+		}
+	}
 	if len(ca.Else) == 0 {
 		return nil
 	}
@@ -1151,9 +1184,18 @@ func (ca *ConditionalAttribute) Visit(v Visitor) error {
 }
 
 func (ca *ConditionalAttribute) Copy() Attribute {
+	elseIfs := make([]ConditionalAttributeElseIf, len(ca.ElseIfs))
+	for i, elseIf := range ca.ElseIfs {
+		elseIfs[i] = ConditionalAttributeElseIf{
+			Expression: elseIf.Expression,
+			Then:       CopyAttributes(elseIf.Then),
+			Range:      elseIf.Range,
+		}
+	}
 	return &ConditionalAttribute{
 		Expression: ca.Expression,
 		Then:       CopyAttributes(ca.Then),
+		ElseIfs:    elseIfs,
 		Else:       CopyAttributes(ca.Else),
 		Range:      ca.Range,
 	}

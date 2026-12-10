@@ -11,3 +11,26 @@ templ Render(p Person) {
 	<hr optionA optionB?={ true } optionC="other" optionD?={ false }/>
 	<hr noshade/>
 }
+
+templ LargePage(rows []Row) {
+	<html>
+		<body>
+			<ul>
+				for _, row := range rows {
+					<li
+						class="row"
+						if row.Admin {
+							data-role="admin"
+						} else if row.Editable {
+							data-role="editor"
+						} else {
+							data-role="guest"
+							aria-disabled="true"
+						}
+						title={ row.Note }
+					>{ row.Name }</li>
+				}
+			</ul>
+		</body>
+	</html>
+}
